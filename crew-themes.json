@@ -24,6 +24,42 @@
       "commit": "bd6708771a45bcdeb9a775e537b071255b2650da",
       "licence": "MIT",
       "description": "A red mushroom with a loose hat, with small ones as subagents."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-durian",
+      "commit": "8469e5c483d7fa624d123b823cecaad4214e65d5",
+      "licence": "MIT",
+      "description": "A spiky durian that everyone smells before they see it, with mangosteens as subagents."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-teh-tarik",
+      "commit": "d88beda265bfef4aa1ca418e0284f4aa8236d3cc",
+      "licence": "MIT",
+      "description": "A frothy glass of pulled tea that pulls its own tea, with small cups of kopi as subagents."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-tapir",
+      "commit": "0e0a410a421c1d2deaa860dc02b6f476d42d3340",
+      "licence": "MIT",
+      "description": "A Malayan tapir who does everything with its nose, with striped calves as subagents."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-little-ghost",
+      "commit": "21b3dce1aafdf471a5cd4ac501baa131a0bd2ce6",
+      "licence": "MIT",
+      "description": "A small ghost who would rather help than haunt, with will-o'-the-wisps as subagents."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-octopus",
+      "commit": "52c40a4c13d6b022f7e231a85dfbaef417b3b676",
+      "licence": "MIT",
+      "description": "An octopus sailor who does four jobs at once, with little squids as subagents."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-cicak",
+      "commit": "1827502a9db1ae63f39fefce6551aca92ae6bdba",
+      "licence": "MIT",
+      "description": "A house gecko who sticks to the glass and drops its tail when it is scared, with baby geckos as subagents."
     }
   ]
 }
