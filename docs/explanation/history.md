@@ -126,7 +126,7 @@ kept the hook-driven board: [ADR 0015](decisions/0015-new-chat-drives-headless-c
 | 2026-12-29 | committed | **Security check for macOS.** Fixed: a repository's own `bin/claude` could be started when the PATH has a relative folder; a link to `/dev/zero` or a pipe in a folder stopped the server; reply files and backups could be read by other accounts; the usage check trusted a folder in a shared temp folder. See [privacy and security](privacy-and-security.md#what-a-repository-or-a-text-cant-do). |
 | 2026-12-29 | committed | **Edit and Delete on a waiting message** (owner's request): Claude Code can take a queued message back (`cancel_async_message`), so a message sent while Claude works can be put back in the box or removed until Claude reads it. Queued replies of IDE and terminal sessions have the same two buttons in place of Cancel. |
 
-| 2026-12-30 | committed | **Office view** (owner's request, from their Hero HQ prototype): Live → Office puts each session at a desk in a 3D room, five desks to a floor, drawn by the chosen Crew characters. See [ADR 0044](decisions/0044-office-view-with-the-crew-characters.md). |
+| 2026-12-30 | committed | **Office view** (basyrun's request, from their Hero HQ prototype): Live → Office puts each session at a desk in a 3D room, five desks to a floor, drawn by the chosen Crew characters. See [ADR 0044](decisions/0044-office-view-with-the-crew-characters.md). |
 
 ## Verified, and not yet verified
 

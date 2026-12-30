@@ -41,6 +41,9 @@ function resetFilters() {
   showIdle.value = false
 }
 
+// Office desks: a session hidden by a filter keeps its desk while it is on the board. Idle and ended ones give theirs
+// up (unless pinned), or a long day would push newcomers to ever higher floors.
+const boardIds = computed(() => all.value.filter(s => !(s.status === 'idle' || s.status === 'ended') || isPinned(s.id)).map(s => s.id))
 const matchesExceptStatus = computed(() => {
   const needle = search.value.trim().toLowerCase()
   return all.value.filter((s) => {
@@ -270,7 +273,7 @@ const { highlight, helpOpen, announce } = useTriage(queue, computed(() => live.v
     <div v-else class="flex-1 min-h-0 flex flex-col lg:flex-row">
       <!-- Crew: every session and its subagents at once. Office: the same sessions at desks in a 3D room. -->
       <div v-if="view !== 'list'" class="flex-1 min-w-0 lg:overflow-y-auto p-4">
-        <OfficeView v-if="view === 'office' && visible.length" :sessions="ordered" :highlight-id="highlight" />
+        <OfficeView v-if="view === 'office' && visible.length" :sessions="ordered" :on-board="boardIds" :highlight-id="highlight" />
         <CrewView v-else-if="visible.length" :sessions="ordered" :highlight-id="highlight" />
         <p v-else class="obs-card p-10 text-center text-sm text-muted">{{ tr('No sessions match.') }} <button type="button" class="underline cursor-pointer" @click="resetFilters(); showIdle = true">{{ tr('Show everything') }}</button></p>
         <p v-if="hiddenCount" class="mt-4 text-xs text-dimmed">{{ hiddenText }} <button type="button" class="underline text-muted hover:text-highlighted cursor-pointer" @click="idleShown = true">{{ tr('Show') }}</button></p>

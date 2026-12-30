@@ -5,19 +5,23 @@ import { DESKS, PER_FLOOR } from '~/lib/officeLayout'
 
 // Office view (ADR 0044): each session at a desk in a 3D room (app/lib/office.ts), five desks to a floor. The characters
 // are the Crew characters (CrewBot.vue, the user's Crew theme), drawn on top of the room at their desks; working subagents
-// stand in front of the desk. A session keeps its desk while it is on the board; a newcomer takes the first free one.
-const props = defineProps<{ sessions: SessionView[], highlightId?: string | null }>()
+// stand in front of the desk. A session keeps its desk while it is on the board (`onBoard`: hidden by a filter too); a
+// newcomer takes the first free one. Desks and floor are kept in useState, so they outlast the view being unmounted (Crew
+// and back, or a search that matched nothing for a moment).
+const props = defineProps<{ sessions: SessionView[], onBoard?: string[], highlightId?: string | null }>()
 const now = useNow()
 const { open } = useInspector()
 const active = useActiveSession()
 const colorMode = useColorMode()
+const { colors } = useColors()
 const HELPERS = 3
 
 // ---------- desks ----------
-const deskOf = ref<Record<string, number>>({})
-watch(() => props.sessions.map(s => s.id), (ids) => {
+const deskOf = useState<Record<string, number>>('office-desks', () => ({}))
+watch(() => [props.sessions.map(s => s.id), props.onBoard ?? []] as const, ([ids, board]) => {
+  const keep = new Set([...ids, ...board])
   const next: Record<string, number> = {}
-  for (const id of ids) if (deskOf.value[id] !== undefined) next[id] = deskOf.value[id]!
+  for (const [id, d] of Object.entries(deskOf.value)) if (keep.has(id)) next[id] = d
   const taken = new Set(Object.values(next))
   let free = 0
   for (const id of ids) {
@@ -29,15 +33,25 @@ watch(() => props.sessions.map(s => s.id), (ids) => {
   deskOf.value = next
 }, { immediate: true })
 
-const floors = computed(() => Math.max(1, Math.ceil((Math.max(-1, ...Object.values(deskOf.value)) + 1) / PER_FLOOR)))
-const floor = ref(0)
-watch(floors, (n) => { if (floor.value > n - 1) floor.value = n - 1 })
+/** Floors that have a shown session, in order. A filter or sessions leaving can empty a floor: it is skipped. */
+// A session without a desk yet (the desk watcher has not run) is left out rather than read as floor NaN.
+const deskFor = (id: string) => deskOf.value[id]
+const used = computed(() => [...new Set(props.sessions.map(s => deskFor(s.id)).filter((d): d is number => d !== undefined).map(d => Math.floor(d / PER_FLOOR)))].sort((a, b) => a - b))
+const floors = computed(() => (used.value.at(-1) ?? 0) + 1)
+const floor = useState('office-floor', () => 0)
+const prevFloor = computed(() => used.value.filter(f => f < floor.value).at(-1))
+const nextFloor = computed(() => used.value.find(f => f > floor.value))
+// The floor in view lost its last shown session: go to the nearest one that has one.
+watch(used, (u) => {
+  if (!u.length || u.includes(floor.value)) return
+  floor.value = u.reduce((best, f) => (Math.abs(f - floor.value) < Math.abs(best - floor.value) ? f : best), u[0]!)
+}, { immediate: true })
 /** The five desks of this floor: the session at each, or null. */
 const desks = computed(() => {
   const at: (SessionView | null)[] = Array.from({ length: PER_FLOOR }, () => null)
   for (const s of props.sessions) {
-    const d = deskOf.value[s.id]!
-    if (Math.floor(d / PER_FLOOR) === floor.value) at[d % PER_FLOOR] = s
+    const d = deskFor(s.id)
+    if (d !== undefined && Math.floor(d / PER_FLOOR) === floor.value) at[d % PER_FLOOR] = s
   }
   return at
 })
@@ -65,7 +79,10 @@ function headColor(type: string): string {
   if (t.includes('general')) return '#fde047'
   return '#fdba74'
 }
-const helpers = (s: SessionView) => s.agents.filter(a => !a.isMain && (a.status === 'working' || a.status === 'needs_approval')).slice(0, HELPERS)
+const busy = (s: SessionView) => s.agents.filter(a => !a.isMain && (a.status === 'working' || a.status === 'needs_approval'))
+const helpers = (s: SessionView) => busy(s).slice(0, HELPERS)
+/** Busy subagents beyond the three shown, for a "+n" beside them. */
+const more = (s: SessionView) => Math.max(0, busy(s).length - HELPERS)
 const statusKey = (s: SessionView) => sessionMeta(s).dot.split(' ')[0]!.slice(3)
 
 // ---------- the room ----------
@@ -103,7 +120,9 @@ onMounted(async () => {
 })
 watch(() => colorMode.value, () => nextTick(build))
 watch(() => desks.value.map(s => (s ? statusKey(s) : '')).join(), () => draw())
-onBeforeUnmount(() => { ro?.disconnect(); room?.dispose(); room = null })
+// The user's own status colours (Settings → Colours) change the desk lights too; the new style is in place after the tick.
+watch(colors, () => nextTick(draw), { deep: true })
+onBeforeUnmount(() => { ro?.disconnect(); room?.dispose(true); room = null })
 
 /** Where a desk's characters stand, in pixels of the stage. `size` is read so a resize moves them. */
 const spots = computed(() => {
@@ -122,7 +141,8 @@ const spots = computed(() => {
     const small = 1.3 * k
     const bolts = [0, 1, 2].map((j) => { const p = room!.toScreen(x + 0.1 + 0.85 * j, 0, z + 1.6); return { left: p.x - small / 2, top: p.y - small * 0.95, size: small } })
     const pin = room!.toScreen(x - 1.35, 0.85, z + 1.09)
-    return { i, captain: { left, top, size: big, clip }, bolts, pin }
+    const extra = room!.toScreen(x + 0.1 + 0.85 * HELPERS, 0.3, z + 1.6)
+    return { i, captain: { left, top, size: big, clip }, bolts, pin, extra }
   })
 })
 </script>
@@ -134,9 +154,9 @@ const spots = computed(() => {
       <span class="text-muted tnum">{{ trn(sessions.length, '{n} session', '{n} sessions') }}</span>
       <span class="flex-1" />
       <template v-if="floors > 1">
-        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-chevron-left" :disabled="floor === 0" :aria-label="tr('Previous floor')" @click="floor--" />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-chevron-left" :disabled="prevFloor === undefined" :aria-label="tr('Previous floor')" @click="floor = prevFloor ?? floor" />
         <span class="tnum text-toned">{{ tr('Floor {n} of {total}', { n: floor + 1, total: floors }) }}</span>
-        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-chevron-right" :disabled="floor === floors - 1" :aria-label="tr('Next floor')" @click="floor++" />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-chevron-right" :disabled="nextFloor === undefined" :aria-label="tr('Next floor')" @click="floor = nextFloor ?? floor" />
       </template>
     </div>
 
@@ -163,7 +183,16 @@ const spots = computed(() => {
           >
             <CrewBot kind="bolt" :state="boltState(a)" :who="a.id" :color="headColor(a.type)" />
           </button>
-          <span class="absolute -translate-x-1/2 -translate-y-1/2 grid place-items-center size-5 rounded-full text-[11px] font-bold tnum pointer-events-none" :class="sessionMeta(desks[p.i]!).pill" :style="{ left: `${p.pin.x}px`, top: `${p.pin.y}px` }" aria-hidden="true">{{ p.i + 1 }}</span>
+          <button
+            v-if="more(desks[p.i]!)" type="button"
+            class="absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-default bg-[var(--obs-surface)] px-1.5 py-0.5 text-[11px] font-bold tnum text-highlighted cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--obs-accent)]"
+            :style="{ left: `${p.extra.x}px`, top: `${p.extra.y}px` }"
+            :aria-label="`${trn(more(desks[p.i]!), '{n} more subagent working', '{n} more subagents working')}. ${tr('Open details.')}`"
+            @click="open(desks[p.i]!.id, 'overview')"
+          >
+            +{{ more(desks[p.i]!) }}
+          </button>
+          <span class="absolute -translate-x-1/2 -translate-y-1/2 grid place-items-center size-5 rounded-full border border-default bg-[var(--obs-surface)] text-[11px] font-bold tnum text-highlighted pointer-events-none" :style="{ left: `${p.pin.x}px`, top: `${p.pin.y}px` }" aria-hidden="true">{{ p.i + 1 }}</span>
         </template>
       </template>
     </div>

@@ -1,7 +1,7 @@
 // The Office view's room (OfficeView.vue): five desks on a floor, walls with a skyline, plants and a lounge, made of
-// boxes and balls in code (from the owner's Hero HQ prototype). It holds no characters: the Crew characters are drawn
+// boxes and balls in code (from basyrun's Hero HQ prototype). It holds no characters: the Crew characters are drawn
 // by the robot stage (robot.ts) on top of it, so every Crew theme, the robots and reduced motion work here as in Crew.
-// The room is drawn only when something changes (size, a status light, light/dark), not every frame.
+// The room is drawn only when something changes (size, a status light, light/dark, a lost WebGL context back), not every frame.
 import { BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, Scene, SphereGeometry, Vector3, WebGLRenderer } from 'three'
 import type { BufferGeometry, Material } from 'three'
 import { DESKS } from './officeLayout'
@@ -29,7 +29,9 @@ export interface Room {
   toScreen: (x: number, y: number, z: number) => { x: number, y: number }
   /** Pixels per unit of the room, for the size of the characters on it. */
   scale: () => number
-  dispose: () => void
+  /** `release`: also give the WebGL context back (the canvas is going away). Not when the same canvas gets a new room:
+   *  a released context can't be had again from that canvas. */
+  dispose: (release?: boolean) => void
 }
 
 /** The room on `canvas`. Throws when the browser has no WebGL. */
@@ -140,6 +142,10 @@ export function createRoom(canvas: HTMLCanvasElement, dark: boolean): Room {
   }
   aim()
   const v = new Vector3()
+  // A lost WebGL context (GPU reset, too many contexts) clears the canvas. three.js rebuilds its state when the context
+  // comes back, but nothing draws again until something changes: draw once at once.
+  const restored = () => renderer.render(scene, camera)
+  canvas.addEventListener('webglcontextrestored', restored)
   return {
     draw(lights) {
       desks.forEach((d, i) => {
@@ -160,7 +166,11 @@ export function createRoom(canvas: HTMLCanvasElement, dark: boolean): Room {
       return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h }
     },
     scale: () => h / (camera.top - camera.bottom),
-    dispose() {
+    dispose(release = false) {
+      canvas.removeEventListener('webglcontextrestored', restored)
+      // Without this every mount keeps a context until garbage collection; at Chrome's limit (~16) the oldest is dropped,
+      // which can be the robot stage's (robot.ts), and the Crew robots go blank.
+      if (release) renderer.forceContextLoss()
       cube.dispose()
       orb.dispose()
       for (const m of [...mats.values(), ...own]) m.dispose()
