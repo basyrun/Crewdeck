@@ -16,7 +16,7 @@ also carry `agent_id` and `agent_type`.
 
 | Hook | Normalised kind | Hook entry | Effect on the dashboard |
 |---|---|---|---|
-| SessionStart | `session.started` | async | Creates the session and its project (from `cwd`). Status Your turn. `source=compact` only logs. |
+| SessionStart | `session.started` | async | Creates the session and its project (from `cwd`). Status Your turn. `source=compact` ends "Compacting": Your turn after `/compact`, the running turn after an automatic one; clears the failure reason. |
 | PostToolUse (background) | `tool.finished` with `tool.bgTask` | async | A Bash/PowerShell result with `backgroundTaskId` (`run_in_background`, or moved to the background after its timeout) or a Monitor result with `taskId` (+ `timeoutMs` unless `persistent`) adds a `bg_tasks` row. It ends on its task-notification, `TaskStop` with that `task_id`, the Monitor timeout, SessionEnd, or a New Chat process ending. While one runs, Your turn shows "Waiting on background task: <label> · <time>" and doesn't turn Idle (6 h at most). |
 | UserPromptSubmit | `prompt.submitted` | async | Status Thinking. Stores the masked prompt (500 chars) and a `messages` row (4000 chars). `<task-notification>` and `<agent-message>` prompts are marked `automated` and only get a one-line feed entry; a task-notification with a final `<status>` (or a Monitor's "expired" event) ends that background task (`endedTask()` → `bgTaskEnded`). `stripInjected()` removes host blocks (`<browser_instruction>`, `<system-reminder>`, `<ide_opened_file>`, `<ide_selection>`) and the dashboard's own skill note (`skillMentions`). `extractAttachments()` turns `@"…\uploads\<folder>\<name>"` mentions and a sent-files path list (`splitSentFiles()`) into `attachments`. |
 | PreToolUse | `tool.started` | async, or sync `--gate` (10 s) when installed with `--stop` | Opens a tool call. Status Running tool, or Waiting on subagent for the Agent/Task tool. With `--gate`, the reply says `stop` when Stop was pressed, or carries a `pause` instruction once per agent when Pause was pressed. |
@@ -29,7 +29,7 @@ also carry `agent_id` and `agent_type`.
 | TaskCreated / TaskCompleted | `task.created` / `task.completed` | async | Task list for "n of m tasks". |
 | Stop | `turn.finished` | async, plus `--wake` (asyncRewake, 3660 s) | Status Your turn (or Waiting on subagent while background subagents run). Turns +1. Stores `last_assistant_message` as a `messages` row. Reads tokens and the session title. `--wake` delivers a dashboard reply. |
 | StopFailure | `turn.failed` | async | Status Failed with the error (`rate_limit`, `server_error`, ...). |
-| PreCompact | `compact` | async | Log only. |
+| PreCompact | `compact` | async | Thinking with `status_detail` "Compacting" (`trigger` auto) or "Compacting (/compact)" (manual), shown as "Compacting the conversation"; an `idle_prompt` meanwhile changes nothing. A subagent's own only logs. |
 | SessionEnd | `session.ended` | async | Status Ended with the reason. |
 
 Status line (not a hook): `hook.mjs --status` receives `rate_limits` from Claude Code after each reply and posts them
@@ -55,6 +55,7 @@ driver in [desk.ts](../../server/utils/desk.ts) adds the events hooks can't send
 | New Chat started | `session.started` | `desk.start` | Creates the session row at once, source `Desk`, with model and permission mode. |
 | `can_use_tool` control request on stdout | `approval.requested` | `can_use_tool` | `desk: true`, `decisionId` = the stdio request id; agent taken from the tool call's PreToolUse row. The approval keeps the call's id (`approvals.tool_use_id`), so another call ending in parallel leaves it open. Always answered from the browser; waits as long as the process runs. |
 | `result` line after an interrupt | `turn.finished` | `interrupt` | An interrupted turn fires no Stop hook. Status Your turn "Interrupted". Also 2 s after an interrupt that brought no `result` line (no turn was running). |
+| `status` line with `compact_result: "failed"` (`/compact` stopped or failed) | `compact` | `desk.compact` | `reason: 'failed'`, 1 s later, so the PreCompact hook of a quick failure comes first: ends "Compacting". No hook tells; an IDE or terminal session stays until the next prompt or the 10-minute timer. |
 | `result` line with `is_error` (API error), and no hook reported the end within 3 s | `turn.failed` | `desk.result` | Status Failed with `api_error` and the text, e.g. `prompt_too_long: Prompt is too long`. |
 | Process ends before its first output line (Claude Code missing or busy: retried after 5, 15, 30, 60, 120 s first), or Close while waiting to retry | `prompt.submitted` per unsent message, then `turn.failed` | `desk.unsent`, `desk.start` | Prompts kept in the conversation; Failed "Claude Code did not start: <reason>" (stored, alerts). Sending again starts the chat with `--session-id`. |
 | Process exit during a working status, or a working Desk session at server start (`settleOrphanDesks()`) | `turn.finished` | `desk.ended` | Subagents Stopped, open tools closed, Your turn "Chat process ended mid-turn · send a message to resume". |

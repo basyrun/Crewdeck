@@ -528,7 +528,8 @@ async function takeBack(edit: boolean, key?: string) {
 // runs them as typed; elsewhere only skills, which the server words as a request to run the skill when it delivers
 // the reply, because a hook message can't run a slash command itself.
 const picker = useCommandPicker(reply, () => $fetch(`/api/sessions/${props.sessionId}/skills`), () => replyBox.value)
-watch(() => props.sessionId, () => picker.reset())
+// Again when the chat starts or ends: a closed one's list lacks the commands Crewdeck runs itself.
+watch([() => props.sessionId, deskLive], () => picker.reset())
 // Claude Code lists its commands a moment after the chat starts: ask again on next use if it hadn't yet.
 watch(() => picker.list.value, (l) => { if (l && !l.length && deskLive.value) setTimeout(() => picker.reset(), 3000) })
 function onReplyKey(e: KeyboardEvent) {
@@ -576,7 +577,7 @@ async function addFolder() {
 const plusItems = computed(() => [[
   { label: tr('Add files or photos'), icon: 'i-lucide-paperclip', kbds: [isMac ? '⌘' : 'Ctrl', 'U'], onSelect: () => fileInput.value?.click() },
   { label: tr('Add a folder path'), icon: 'i-lucide-folder-plus', onSelect: then(addFolder) },
-  { label: deskLive.value ? tr('Slash commands') : tr('Skills'), icon: 'i-lucide-square-slash', kbds: ['/'], onSelect: then(openSkills) }
+  { label: deskChat.value ? tr('Slash commands') : tr('Skills'), icon: 'i-lucide-square-slash', kbds: ['/'], onSelect: then(openSkills) }
 ], ...(deskLive.value
   ? [[
       { label: tr('Plugins and MCP servers'), icon: 'i-lucide-plug', onSelect: then(() => mcp.value?.show()) },

@@ -126,6 +126,8 @@ export const SERVER_TEXTS = [
   'Session resumed',
   'Conversation cleared',
   'Context compacted',
+  'Compacting the conversation',
+  'Context not compacted',
   'Reply from Crewdeck: {text}',
   'Reply from Crewdeck',
   'Background notification',

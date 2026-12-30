@@ -22,7 +22,7 @@ export function sessionPhase(x: SessionView, now: number): string {
   }
   if (x.status === 'your_turn') return x.statusDetail === 'Interrupted' ? tr('Interrupted, waiting for you') : tr('Finished {ago}', { ago: formatAgo(x.statusSince, now) })
   if (x.status === 'waiting_subagent') return trn(working || 1, 'Waiting on {n} subagent', 'Waiting on {n} subagents')
-  if (x.status === 'thinking') return tr('Thinking')
+  if (x.status === 'thinking') return x.statusDetail?.startsWith('Compacting') ? tr('Compacting the conversation') : tr('Thinking')
   if (x.status === 'ended') return `${tr('Ended')}${x.endReason ? ` · ${x.endReason.replace(/_/g, ' ')}` : ''}`
   return tr('Idle')
 }

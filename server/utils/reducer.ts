@@ -105,6 +105,17 @@ function recomputeWorking(sessionId: string, ts: number) {
   setStatus(sessionId, 'thinking', ts, null)
 }
 
+/** `status_detail` while Claude Code compacts the conversation (Thinking; sessionPhase() on the page words it). */
+const COMPACTING = { auto: 'Compacting', manual: 'Compacting (/compact)' }
+const isCompacting = (s: Row) => s.status === 'thinking' && Object.values(COMPACTING).includes(s.status_detail)
+/** Compaction is over: /compact runs between turns, an automatic one mostly in the middle of one. */
+function endCompacting(s: Row, ts: number) {
+  if (!isCompacting(s)) return
+  if (s.status_detail === COMPACTING.auto) return recomputeWorking(s.id, ts)
+  const bg = workingSubagents(s.id)
+  setStatus(s.id, bg ? 'waiting_subagent' : 'your_turn', ts, bg ? `${bg} background subagent${bg > 1 ? 's' : ''} working` : null)
+}
+
 /** One line of the session's conversation (text already masked). */
 function addMessage(sessionId: string, ts: number, role: 'user' | 'assistant', via: 'ide' | 'observer' | null, text: string, attachments?: Attachment[]) {
   useDb().prepare('INSERT INTO messages (session_id, ts, role, via, text, attachments) VALUES (?, ?, ?, ?, ?, ?)')
@@ -424,6 +435,10 @@ export function applyEvent(ev: NormalisedEvent): void {
         db.prepare('UPDATE sessions SET ended_at = NULL, end_reason = NULL WHERE id = ?').run(sid)
         db.prepare("UPDATE agents SET status = 'working', ended_at = NULL WHERE id = ?").run(sid)
         if (!stale && ev.reason !== 'compact') setStatus(sid, 'your_turn', ts, null)
+        else if (!stale && !isSub) {
+          db.prepare('UPDATE sessions SET failure_reason = NULL WHERE id = ?').run(sid) // e.g. "Prompt is too long"
+          endCompacting(s, ts)
+        }
         summary = ev.reason === 'resume' ? 'Session resumed' : ev.reason === 'clear' ? 'Conversation cleared' : ev.reason === 'compact' ? 'Context compacted' : 'Session started'
         if (ev.reason === 'compact') feedKind = 'compact'
         tone = 'info'
@@ -605,7 +620,7 @@ export function applyEvent(ev: NormalisedEvent): void {
           }
           setStatus(sid, 'needs_approval', ts, s.status === 'needs_approval' ? s.status_detail : maskTrim(ev.message, 200))
         } else if (type === 'idle_prompt' && !stale) {
-          if (!['failed', 'ended', 'needs_approval'].includes(s.status)) setStatus(sid, 'your_turn', ts, s.status_detail)
+          if (!['failed', 'ended', 'needs_approval'].includes(s.status) && !isCompacting(s)) setStatus(sid, 'your_turn', ts, s.status_detail)
         } else if ((type === 'agent_needs_input' || type === 'elicitation_dialog' || type === 'elicitation_url_dialog') && !stale) {
           setStatus(sid, 'your_turn', ts, maskTrim(ev.message, 200))
           feedKind = 'notice.input'
@@ -723,8 +738,13 @@ export function applyEvent(ev: NormalisedEvent): void {
         break
       }
       case 'compact': {
-        summary = 'Context compacted'
-        tone = 'info'
+        const failed = ev.reason === 'failed' // only New Chat's stream tells (desk.ts)
+        if (!stale && !isSub) {
+          if (failed) endCompacting(s, ts)
+          else setStatus(sid, 'thinking', ts, ev.reason === 'manual' ? COMPACTING.manual : COMPACTING.auto)
+        }
+        summary = failed ? 'Context not compacted' : 'Compacting the conversation'
+        tone = failed ? 'warn' : 'info'
         break
       }
       case 'session.ended': {

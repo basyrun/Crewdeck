@@ -364,6 +364,10 @@ function onLine(d: Driven, m: Record<string, any>) {
     return
   }
   if (m.type === 'system' && m.subtype === 'task_started' && d.queued.size && m.subagent_type && !m.owned_by_subagent && m.tool_use_id) toBackground(d, m.tool_use_id)
+  // /compact stopped or failed: no hook says so. A moment later, so the PreCompact hook of a quick failure comes first.
+  if (m.type === 'system' && m.subtype === 'status' && m.compact_result === 'failed') {
+    setTimeout(() => applyEvent({ runtime: 'claude-code', kind: 'compact', rawKind: 'desk.compact', reason: 'failed', ts: Date.now(), sessionId: d.id, agentId: null, cwd: d.cwd, raw: {} }), 1000)
+  }
   if (m.type === 'system' && m.subtype === 'commands_changed') d.commands = toCommands(m.commands)
   // What Claude is writing right now, for the panel's live line (main agent only; subagents run in the background).
   if (m.type === 'stream_event' && !m.parent_tool_use_id) {

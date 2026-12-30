@@ -154,6 +154,25 @@ check('StopFailure → Failed with the error; SessionEnd → Ended with the reas
   assert.equal(session('e').end_reason, 'logout')
 })
 
+check('compaction: shown while it runs, then Your turn after /compact, the same turn after an automatic one', () => {
+  hook('k', 'SessionStart', { source: 'startup' })
+  hook('k', 'UserPromptSubmit', { prompt: 'go' })
+  hook('k', 'StopFailure', { error: 'invalid_request' })
+  hook('k', 'PreCompact', { trigger: 'manual' })
+  assert.deepEqual([session('k').status, session('k').status_detail], ['thinking', 'Compacting (/compact)'])
+  hook('k', 'Notification', { notification_type: 'idle_prompt', message: 'waiting' })
+  assert.equal(session('k').status, 'thinking', 'not Your turn while it runs')
+  hook('k', 'SessionStart', { source: 'compact' })
+  assert.deepEqual([session('k').status, session('k').status_detail, session('k').failure_reason], ['your_turn', null, null])
+  hook('k', 'UserPromptSubmit', { prompt: 'on' })
+  hook('k', 'PreCompact', { trigger: 'auto' })
+  assert.equal(session('k').status_detail, 'Compacting')
+  hook('k', 'SessionStart', { source: 'compact' })
+  assert.deepEqual([session('k').status, session('k').status_detail], ['thinking', null])
+  hook('k', 'PreCompact', { trigger: 'auto', agent_id: 'agk', agent_type: 'general-purpose' })
+  assert.equal(session('k').status_detail, null, "a subagent's own compaction is not the session's")
+})
+
 check('Notification: permission_prompt → Needs approval, kept by a later idle_prompt; idle_prompt → Your turn', () => {
   hook('f', 'SessionStart', { source: 'startup' })
   hook('f', 'UserPromptSubmit', { prompt: 'go' })

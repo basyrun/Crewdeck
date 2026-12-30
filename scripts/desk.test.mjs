@@ -224,8 +224,23 @@ try {
   assert.equal(d.session.desk?.alive, true, 'the chat runs again')
   assert.match(d.messages.filter(m => m.role === 'assistant').at(-1).text, /desk\.txt/i, 'it remembers the earlier turns')
   console.log('resume ok')
+
+  // /compact is shown while it runs, and does not stay when it is stopped.
+  const compacting = async () => (await detail(id)).session.statusDetail === 'Compacting (/compact)'
+  await post(`/api/desk/${id}/send`, { text: '/compact' })
+  await wait(compacting, 10000, 'compacting shown')
+  await post(`/api/sessions/${id}/stop`)
+  await wait(async () => (await detail(id)).session.status === 'your_turn', 10000, 'compaction stopped')
+  await new Promise(r => setTimeout(r, 1500))
+  await post(`/api/desk/${id}/send`, { text: '/compact' })
+  await wait(compacting, 10000, 'compacting shown again')
+  await wait(async () => (await detail(id)).session.status === 'your_turn', 60000, 'compacted')
+  console.log('compact ok')
+
   await post(`/api/desk/${id}/close`)
   await wait(async () => (await detail(id)).session.status === 'ended', 20000, 'ended again')
+  const closed = (await fetch(`${base}/api/sessions/${id}/skills`).then(r => r.json())).map(c => c.name)
+  assert.ok(closed.includes('compact') && closed.includes('autocompact'), 'a closed chat lists the commands too')
   const err = await forkFailed ?? await cardFailed ?? await lateFailed ?? await earlyFailed ?? await takeBackFailed
   if (err) throw err
   console.log('desk test: OK')
