@@ -60,6 +60,66 @@
       "commit": "1827502a9db1ae63f39fefce6551aca92ae6bdba",
       "licence": "MIT",
       "description": "A house gecko who sticks to the glass and drops its tail when it is scared, with baby geckos as subagents."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-bytebots",
+      "commit": "c7ee734071778b0adb2fac87db400c3af7123b64",
+      "licence": "MIT",
+      "description": "Bolt keeps the workshop running while Chip checks each job through brass goggles."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-cat-cafe",
+      "commit": "09043895dcfda285360d9476e2e4a1dcfc0f27b2",
+      "licence": "MIT",
+      "description": "Milo runs the café window while Mochi pads off to investigate each request."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-cosmic-mission",
+      "commit": "9e6f13293ce52720f13994576f9a8783210ffd8c",
+      "licence": "MIT",
+      "description": "Orion runs mission control while Comet handles fieldwork in an orange pressure suit."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-dungeon-guild",
+      "commit": "fc1974df3b1222bf8cdd135910ff383228a223d1",
+      "licence": "MIT",
+      "description": "Rune directs each quest while Alden scouts the dungeon in silver armour."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-office-buddies",
+      "commit": "5320b172eee2610bbd6145b3db598a0a80df2972",
+      "licence": "MIT",
+      "description": "Alex coordinates the coding desk while Mia plans, types and searches for answers."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-dune-patrol",
+      "commit": "41f5b57af230276b405463f2a4566a4dd0adfbd8",
+      "licence": "MIT",
+      "description": "Tavi navigates dust storms between orbital ports. Pico maps safe routes through the static."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-pulse-relay",
+      "commit": "79698274c900a9c759c14c48a73b1b2233ab0b8d",
+      "licence": "MIT",
+      "description": "Veya races across the city’s power lines. Skip relays messages from the grid."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-reef-guard",
+      "commit": "cc3c6fcafa68392cd92c565b891447b8224831b5",
+      "licence": "MIT",
+      "description": "Neris guards an underwater observatory. Foam scouts the reefs for broken signals."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-star-weavers",
+      "commit": "1a40f8dc9ffcbfcce86ab43519246e6e30b9f61e",
+      "licence": "MIT",
+      "description": "Iri charts new constellations. Spool follows the signal back to its source."
+    },
+    {
+      "repo": "basyrun/crewdeck-theme-sunforge",
+      "commit": "7971b6cef32e2a7457667cfba182864bad85cfbd",
+      "licence": "MIT",
+      "description": "Solka forges shields from sunlight. Kiln carries the sparks between workshops."
     }
   ]
 }
