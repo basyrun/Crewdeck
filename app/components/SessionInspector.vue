@@ -809,11 +809,12 @@ const kindIcon = (k: string) => ({
             </div>
             <div v-for="q in waitingShown" :key="q.key" class="flex flex-col gap-1">
               <ChatLine :entry="{ kind: 'user', key: q.key, ts: q.ts, text: q.text, via: 'observer', attachments: q.attachments }" class="opacity-50" />
-              <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ q.waits ? tr('Waiting · Claude reads it after the current step') : tr('Sending…') }}<template v-if="q.waits && !('at' in q)">
-                <button type="button" class="ml-1.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :aria-label="tr('Copy')" :title="tr('Copy')" @click="copyText(q.text)"><UIcon name="i-lucide-copy" class="size-3.5" /></button>
-                <button type="button" class="ml-0.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Edit')" :title="tr('Edit')" @click="takeBack(true, q.key)"><UIcon name="i-lucide-pencil" class="size-3.5" /></button>
-                <button type="button" class="ml-0.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Delete')" :title="tr('Delete')" @click="takeBack(false, q.key)"><UIcon name="i-lucide-trash-2" class="size-3.5" /></button>
-              </template></span>
+              <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ q.waits ? tr('Waiting · Claude reads it after the current step') : tr('Sending…') }}</span>
+              <div v-if="q.waits && !('at' in q)" class="-mt-1 flex gap-0.5 text-dimmed" :class="bubbles ? 'justify-end' : 'pl-4'">
+                <button type="button" class="inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :aria-label="tr('Copy')" :title="tr('Copy')" @click="copyText(q.text)"><UIcon name="i-lucide-copy" class="size-3.5" /></button>
+                <button type="button" class="inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Edit')" :title="tr('Edit')" @click="takeBack(true, q.key)"><UIcon name="i-lucide-pencil" class="size-3.5" /></button>
+                <button type="button" class="inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Delete')" :title="tr('Delete')" @click="takeBack(false, q.key)"><UIcon name="i-lucide-trash-2" class="size-3.5" /></button>
+              </div>
             </div>
             <!-- Before the server confirms (also a reply added to a queue), or delivered but not yet in the reloaded conversation. -->
             <div v-if="pendingReply" class="flex flex-col gap-1">
