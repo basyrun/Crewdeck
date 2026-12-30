@@ -2,6 +2,16 @@
 
 Changes you will notice, newest first. Settings → General → What's new shows this file.
 
+## 0.3.6 (30 December 2026)
+
+- **A full chat no longer looks busy.** When Claude refuses a message because the conversation is too long, a New Chat now shows Failed with the reason, and Stop always frees a chat that only looks busy. Send `/compact` to go on.
+- **You see when Claude compacts a conversation.** The chat shows "Compacting the conversation" with the time, also in the IDE and the terminal. Before, it looked finished while it still worked.
+- **Waiting messages: Copy, Edit and Delete are icons now**, below the message. Copy is new.
+- **A closed New Chat lists all commands** when you type `/`, not only skills.
+- **Analytics: a total** under the API-equivalent estimate (Tokens by → Model).
+- **Six new Crew themes**: Durian, Teh Tarik, Tapir, Little Ghost, Octopus and Cicak, in the Crew theme window. Thanks to afiqiqmal.
+- **Security updates** for two packages Crewdeck is built with.
+
 ## 0.3.5 (29 December 2026)
 
 - **After this update, close Crewdeck and open it again.** Part of it runs in the launcher.
