@@ -56,6 +56,10 @@ const costRows = computed(() => {
   if (!d?.settings.showCost) return []
   return d.byModel.map(m => ({ model: modelLabel(m.model) ?? m.model, usd: estimate(m.model, m, d.settings) }))
 })
+const costTotal = computed(() => {
+  const priced = costRows.value.filter(r => r.usd != null)
+  return priced.length ? { usd: priced.reduce((a, r) => a + r.usd!, 0), all: priced.length === costRows.value.length } : null
+})
 const FAMILIES = ['Opus', 'Sonnet', 'Haiku', 'Fable']
 const familyOf = (model: string) => FAMILIES.find(f => model.toLowerCase().includes(f.toLowerCase())) ?? tr('Other')
 const families = computed(() => {
@@ -185,6 +189,7 @@ const toolRows = computed(() => (toolsAll.value ? toolsSorted.value : toolsSorte
         <div v-if="dim === 'model' && costRows.length" class="mx-3 mb-3 rounded-md border obs-border p-2.5 text-xs">
           <div class="font-medium text-highlighted">{{ tr('API-equivalent estimate') }}</div>
           <div v-for="r in costRows" :key="r.model" class="flex justify-between mt-1 tnum text-muted"><span>{{ r.model }}</span><span>{{ r.usd == null ? tr('no price set') : `≈ $${r.usd.toFixed(2)}` }}</span></div>
+          <div v-if="costTotal" class="flex justify-between mt-1.5 pt-1.5 border-t obs-border tnum font-medium text-highlighted"><span>{{ costTotal.all ? tr('Total') : tr('Total of models with a price') }}</span><span>≈ ${{ costTotal.usd.toFixed(2) }}</span></div>
           <p class="mt-1.5 text-dimmed">{{ tr('At API list prices (Settings). Not what a subscription plan charges.') }}</p>
         </div>
         <button v-if="breakdown.more" type="button" class="h-[38px] px-3 border-t obs-border text-left text-xs text-muted hover:text-highlighted inline-flex items-center gap-1.5 cursor-pointer" :aria-expanded="breakdownAll" @click="breakdownAll = !breakdownAll">
