@@ -1,5 +1,6 @@
 // Remote Control's connection and the board's rule for running chats, against a real build. A stand-in for the chat host
-// plays Claude Code, so every case can be produced: lost, came back, taken over, Rewind, /clear, a server restart.
+// plays Claude Code, so every case can be produced: lost, came back, taken over, Rewind, /clear, a server restart, and a
+// turn whose end no hook reports (an API error, Stop with no turn running).
 //   OBSERVER_TEST_SERVER=<BUILD>/server/index.mjs node scripts/remoteControl.test.mjs   (~1 min, no Claude call; server on :4326, stand-in on :4327)
 // The server still looks for Claude Code on this computer before it starts a chat; the stand-in never runs it.
 import assert from 'node:assert/strict'
@@ -211,6 +212,39 @@ try {
   assert.ok(system(O).endsWith('\nAnswer in "simple" English.\nAlways.'), system(O))
   assert.ok(!system(A).includes('own instructions'), 'none set: nothing added')
   ok('the instructions from Settings go to a new chat')
+
+  // Context full: Claude Code refuses the message itself, no StopFailure hook, and the prompt's own hook comes last.
+  const row = () => sql('SELECT status, failure_reason AS why, status_detail AS detail FROM sessions WHERE id = ?', own.id)
+  const refused = { type: 'result', subtype: 'success', is_error: true, api_error: 'prompt_too_long', result: 'Prompt is too long' }
+  await sleep(300) // the first init line, 50 ms after the start
+  out(O, initLine(O))
+  out(O, refused)
+  await sleep(100)
+  await hook(own.id, 'UserPromptSubmit', Date.now(), { prompt: 'continue' })
+  assert.equal(row().status, 'thinking')
+  await wait('Failed', () => row().status === 'failed', 5000)
+  assert.equal(row().why, 'prompt_too_long: Prompt is too long')
+  ok('an API error no hook reports: Failed')
+
+  const fails = () => sql("SELECT COUNT(*) AS n FROM events WHERE session_id = ? AND kind = 'turn.failed'", own.id).n
+  await hook(own.id, 'UserPromptSubmit', Date.now(), { prompt: 'again' })
+  out(O, refused)
+  await sleep(100)
+  await hook(own.id, 'StopFailure', Date.now(), { error: 'rate_limit' })
+  await sleep(3500)
+  assert.deepEqual([row().why, fails()], ['rate_limit', 2], 'told by the hook: once')
+  await hook(own.id, 'UserPromptSubmit', Date.now(), { prompt: 'again' })
+  out(O, refused)
+  await sleep(100)
+  out(O, initLine(O))
+  await sleep(3500)
+  assert.deepEqual([row().status, fails()], ['thinking', 2], 'a new turn runs')
+  ok('not twice, and not over a new turn')
+
+  await post(`/api/sessions/${own.id}/stop`, {})
+  await wait('stopped', () => row().status === 'your_turn', 5000)
+  assert.equal(row().detail, 'Interrupted')
+  ok('Stop with no turn running: Your turn')
 } catch (err) { failed = true; console.log('FAIL', err) } finally {
   await stop().catch(() => {})
   host.closeAllConnections()

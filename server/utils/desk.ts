@@ -69,6 +69,8 @@ interface Driven {
   resume: boolean
   /** Interrupt sent and its turn not yet ended. */
   interrupting: boolean
+  /** The turn ended with an API error: shown as Failed when this fires, unless a hook said so or a new turn began. */
+  failTimer?: ReturnType<typeof setTimeout>
   /** Closed from the dashboard (stdin ended), process not yet exited. */
   closing?: boolean
 }
@@ -387,6 +389,7 @@ function onLine(d: Driven, m: Record<string, any>) {
     publishSoon(d)
   }
   if (m.type === 'system' && m.subtype === 'init') {
+    clearTimeout(d.failTimer) // a new turn
     d.model = m.model || d.model
     keepChoice(d)
     d.mode = m.permissionMode || d.mode
@@ -403,10 +406,9 @@ function onLine(d: Driven, m: Record<string, any>) {
     askSettings(d) // effort or Ultracode may have been changed in the Claude app
     askChrome(d)
   }
-  if (m.type === 'result' && d.interrupting) {
-    d.interrupting = false
-    applyEvent({ runtime: 'claude-code', kind: 'turn.finished', rawKind: 'interrupt', ts: Date.now(), sessionId: d.id, agentId: null, cwd: d.cwd, raw: {} })
-  }
+  if (m.type === 'result' && d.interrupting) endInterrupted(d)
+  // An API error's result says "success" with is_error (an interrupted one: "error_during_execution").
+  else if (m.type === 'result' && m.is_error && m.subtype === 'success') failTurn(d, m)
   // Everything else (messages, tools, results) reaches the dashboard through the hooks and the transcript.
 }
 
@@ -675,9 +677,9 @@ function failStart(d: Driven, reason: string) {
 }
 
 const WORKING = "('thinking', 'running_tool', 'waiting_subagent', 'needs_approval')"
+const isWorking = (id: string) => !!useDb().prepare(`SELECT 1 FROM sessions WHERE id = ? AND status IN ${WORKING}`).get(id)
 function endDeadTurn(id: string) {
-  const s = useDb().prepare(`SELECT 1 FROM sessions WHERE id = ? AND status IN ${WORKING}`).get(id)
-  if (s) applyEvent({ runtime: 'claude-code', kind: 'turn.finished', rawKind: 'desk.ended', ts: Date.now(), sessionId: id, agentId: null, cwd: null, raw: {} })
+  if (isWorking(id)) applyEvent({ runtime: 'claude-code', kind: 'turn.finished', rawKind: 'desk.ended', ts: Date.now(), sessionId: id, agentId: null, cwd: null, raw: {} })
 }
 /** Server start: Desk chats still shown as working had their process end with the previous server. */
 export function settleOrphanDesks() {
@@ -772,7 +774,28 @@ export function dismissBtw(sessionId: string, id?: string) {
 export function interruptDesk(sessionId: string) {
   const d = alive(sessionId)
   d.interrupting = true
-  write(d, { type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } })
+  // Claude answers at once; a running turn's result line comes with the answer. None: no turn was running, only the
+  // status said so (its end was missed), and no result will ever come.
+  void ask(d, { subtype: 'interrupt' }).then(() => setTimeout(() => {
+    if (d.interrupting) endInterrupted(d)
+  }, 2000), () => {})
+}
+function endInterrupted(d: Driven) {
+  d.interrupting = false
+  if (isWorking(d.id)) applyEvent({ runtime: 'claude-code', kind: 'turn.finished', rawKind: 'interrupt', ts: Date.now(), sessionId: d.id, agentId: null, cwd: d.cwd, raw: {} })
+}
+/** A turn that ended with an API error. The StopFailure hook reports it, except when Claude Code refuses the message
+ *  itself (context full, auto-compact off; measured, 2.1.358): then this line is the only sign. The hook goes first.
+ *  The refusal is so quick that its own prompt's hook can come after it, so a later prompt.submitted proves nothing. */
+function failTurn(d: Driven, m: Record<string, any>) {
+  const at = Date.now()
+  clearTimeout(d.failTimer)
+  d.failTimer = setTimeout(() => {
+    const told = useDb().prepare("SELECT 1 FROM events WHERE session_id = ? AND agent_id IS NULL AND ts >= ? AND kind IN ('turn.finished', 'turn.failed')").get(d.id, at)
+    if (told || !isWorking(d.id)) return
+    const error = [m.api_error ?? m.api_error_type, m.result].filter(v => typeof v === 'string' && v).join(': ') || 'unknown'
+    applyEvent({ runtime: 'claude-code', kind: 'turn.failed', rawKind: 'desk.result', ts: Date.now(), sessionId: d.id, agentId: null, cwd: d.cwd, error, raw: {} })
+  }, 3000)
 }
 
 /** The model, effort and Ultracode a chat runs at, for when it goes on after Crewdeck was closed: they change only when the user

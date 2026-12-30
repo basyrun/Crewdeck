@@ -54,7 +54,8 @@ driver in [desk.ts](../../server/utils/desk.ts) adds the events hooks can't send
 |---|---|---|---|
 | New Chat started | `session.started` | `desk.start` | Creates the session row at once, source `Desk`, with model and permission mode. |
 | `can_use_tool` control request on stdout | `approval.requested` | `can_use_tool` | `desk: true`, `decisionId` = the stdio request id; agent taken from the tool call's PreToolUse row. The approval keeps the call's id (`approvals.tool_use_id`), so another call ending in parallel leaves it open. Always answered from the browser; waits as long as the process runs. |
-| `result` line after an interrupt | `turn.finished` | `interrupt` | An interrupted turn fires no Stop hook. Status Your turn "Interrupted". |
+| `result` line after an interrupt | `turn.finished` | `interrupt` | An interrupted turn fires no Stop hook. Status Your turn "Interrupted". Also 2 s after an interrupt that brought no `result` line (no turn was running). |
+| `result` line with `is_error` (API error), and no hook reported the end within 3 s | `turn.failed` | `desk.result` | Status Failed with `api_error` and the text, e.g. `prompt_too_long: Prompt is too long`. |
 | Process ends before its first output line (Claude Code missing or busy: retried after 5, 15, 30, 60, 120 s first), or Close while waiting to retry | `prompt.submitted` per unsent message, then `turn.failed` | `desk.unsent`, `desk.start` | Prompts kept in the conversation; Failed "Claude Code did not start: <reason>" (stored, alerts). Sending again starts the chat with `--session-id`. |
 | Process exit during a working status, or a working Desk session at server start (`settleOrphanDesks()`) | `turn.finished` | `desk.ended` | Subagents Stopped, open tools closed, Your turn "Chat process ended mid-turn · send a message to resume". |
 
