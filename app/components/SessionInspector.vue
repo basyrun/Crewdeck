@@ -799,7 +799,8 @@ const kindIcon = (k: string) => ({
                 <div class="flex items-center gap-1.5 text-[11px] text-muted">
                   <UIcon name="i-lucide-clock" class="size-3.5" />
                   <span>{{ tr("Queued · sends when Claude's turn ends") }}</span>
-                  <button type="button" class="ml-1.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Edit')" :title="tr('Edit')" @click="takeBack(true)"><UIcon name="i-lucide-pencil" class="size-3.5" /></button>
+                  <button type="button" class="ml-1.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :aria-label="tr('Copy')" :title="tr('Copy')" @click="copyText(s.reply.queued)"><UIcon name="i-lucide-copy" class="size-3.5" /></button>
+                  <button type="button" class="ml-0.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Edit')" :title="tr('Edit')" @click="takeBack(true)"><UIcon name="i-lucide-pencil" class="size-3.5" /></button>
                   <button type="button" class="ml-0.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Delete')" :title="tr('Delete')" @click="takeBack(false)"><UIcon name="i-lucide-trash-2" class="size-3.5" /></button>
                 </div>
                 <p class="mt-1 text-sm text-highlighted whitespace-pre-wrap">{{ s.reply.queued }}</p>
@@ -809,7 +810,8 @@ const kindIcon = (k: string) => ({
             <div v-for="q in waitingShown" :key="q.key" class="flex flex-col gap-1">
               <ChatLine :entry="{ kind: 'user', key: q.key, ts: q.ts, text: q.text, via: 'observer', attachments: q.attachments }" class="opacity-50" />
               <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ q.waits ? tr('Waiting · Claude reads it after the current step') : tr('Sending…') }}<template v-if="q.waits && !('at' in q)">
-                <button type="button" class="ml-1.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Edit')" :title="tr('Edit')" @click="takeBack(true, q.key)"><UIcon name="i-lucide-pencil" class="size-3.5" /></button>
+                <button type="button" class="ml-1.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :aria-label="tr('Copy')" :title="tr('Copy')" @click="copyText(q.text)"><UIcon name="i-lucide-copy" class="size-3.5" /></button>
+                <button type="button" class="ml-0.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Edit')" :title="tr('Edit')" @click="takeBack(true, q.key)"><UIcon name="i-lucide-pencil" class="size-3.5" /></button>
                 <button type="button" class="ml-0.5 inline-flex align-middle rounded p-1 hover:bg-elevated hover:text-highlighted" :disabled="takingBack" :aria-label="tr('Delete')" :title="tr('Delete')" @click="takeBack(false, q.key)"><UIcon name="i-lucide-trash-2" class="size-3.5" /></button>
               </template></span>
             </div>
